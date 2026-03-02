@@ -1,0 +1,60 @@
+esphome:
+  name: remote-base-station
+  friendly_name: Remote Base Station
+  platformio_options:
+    board_build.flash_mode: dio
+  includes:
+    - espnow_base.h
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: 'espnow_base::init();'
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+logger:
+  level: DEBUG
+
+ota:
+  - platform: esphome 
+
+api:
+
+mqtt:
+  broker: !secret mqtt_broker
+  birth_message:
+  will_message:
+  log_topic:
+  discovery: false
+
+interval:
+  - interval: 50ms
+    then:
+      - lambda: |-
+          espnow_base::Message msg;
+          if (espnow_base::consume(msg)) {
+            char topic[48];
+            char value[8];
+            if (msg.buttons & 1) {
+              snprintf(topic, sizeof(topic), "home/remote/%d/button1", msg.remote_id);
+              mqtt::global_mqtt_client->publish(topic, "ON");
+            }
+            if (msg.buttons & 2) {
+              snprintf(topic, sizeof(topic), "home/remote/%d/button2", msg.remote_id);
+              mqtt::global_mqtt_client->publish(topic, "ON");
+            }
+            if (msg.buttons & 4) {
+              snprintf(topic, sizeof(topic), "home/remote/%d/button3", msg.remote_id);
+              mqtt::global_mqtt_client->publish(topic, "ON");
+            }
+            snprintf(topic, sizeof(topic), "home/remote/%d/battery", msg.remote_id);
+            snprintf(value, sizeof(value), "%d", msg.battery_mv);
+            mqtt::global_mqtt_client->publish(topic, value);
+          }
